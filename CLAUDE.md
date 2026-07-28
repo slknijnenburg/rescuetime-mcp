@@ -21,6 +21,7 @@ rescuetime-mcp/
 ### server.py - MCP Tools
 - `get_today_summary()` - Daily productivity metrics
 - `get_productivity_trend(days=7)` - Weekly/monthly productivity trends
+- `get_range_summary(start_date, end_date)` - Exact totals for a date range
 - `get_activity_data(date_str, limit)` - Top apps/websites by time
 - `get_category_breakdown(date_str)` - Time by category
 - `get_hourly_productivity(date_str)` - Hourly productivity breakdown
@@ -28,12 +29,29 @@ rescuetime-mcp/
 ### client.py - API Client
 - Base URL: `https://www.rescuetime.com/anapi`
 - API key passed as query parameter
-- Methods: `get_daily_summary()`, `get_analytic_data()`, `get_hourly_data()`
+- Methods: `get_daily_summary()`, `get_analytic_data()`, `get_productivity_summary()`, `get_hourly_data()`
 
 ### models.py - Data Models
 - `DailySummary` - 36 fields from daily API
 - `AnalyticDataRow` - Activity/category rows with productivity scores
+- `ProductivitySummary` - Time by productivity level over a date range
 - `HourlyData` - Hour-level productivity data
+
+## Getting accurate multi-day totals
+
+Use `get_range_summary()` for any period longer than a day. It hits the analytic
+data API with `restrict_kind=productivity`, which aggregates raw seconds
+server-side.
+
+Do not reconstruct a period by summing `get_activity_data()` rows across days:
+those durations are rounded to whole minutes and sub-minute activities collapse
+to `0m`, which costs roughly an hour of productive time per week.
+
+Two other traps:
+- `get_category_breakdown()`'s productivity field is unreliable — it labels
+  everything Neutral. Don't classify from it.
+- RescueTime's weekly email covers **Sunday-Saturday**. For a Monday-Sunday week
+  the figures differ, so pass explicit dates rather than comparing to the email.
 
 ## Secrets Management
 - All secrets in `.env` file (gitignored)

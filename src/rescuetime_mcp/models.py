@@ -35,6 +35,44 @@ class DailySummary(BaseModel):
     all_distracting_duration_formatted: str
 
 
+class ProductivitySummary(BaseModel):
+    """Time by productivity level, aggregated over a date range.
+
+    Built from the Analytic Data API with restrict_kind='productivity', which
+    sums raw seconds server-side. Unlike adding up per-activity rows, nothing is
+    lost to per-activity rounding, so these totals match RescueTime's own reports.
+    """
+
+    start_date: str
+    end_date: str
+    very_productive_seconds: int = 0
+    productive_seconds: int = 0
+    neutral_seconds: int = 0
+    distracting_seconds: int = 0
+    very_distracting_seconds: int = 0
+
+    @property
+    def total_seconds(self) -> int:
+        """All logged time in the range."""
+        return (
+            self.very_productive_seconds
+            + self.productive_seconds
+            + self.neutral_seconds
+            + self.distracting_seconds
+            + self.very_distracting_seconds
+        )
+
+    @property
+    def all_productive_seconds(self) -> int:
+        """Very productive + productive."""
+        return self.very_productive_seconds + self.productive_seconds
+
+    @property
+    def all_distracting_seconds(self) -> int:
+        """Distracting + very distracting."""
+        return self.distracting_seconds + self.very_distracting_seconds
+
+
 class AnalyticDataRow(BaseModel):
     """A single row from the Analytic Data API.
 

@@ -8,7 +8,21 @@ from typing import Optional
 import httpx
 from dotenv import load_dotenv
 
-from rescuetime_mcp.models import DailySummary, AnalyticDataRow, HourlyData
+from rescuetime_mcp.models import (
+    DailySummary,
+    AnalyticDataRow,
+    HourlyData,
+    ProductivitySummary,
+)
+
+# Maps the API's productivity score (-2..2) to the ProductivitySummary field.
+PRODUCTIVITY_FIELDS = {
+    2: "very_productive_seconds",
+    1: "productive_seconds",
+    0: "neutral_seconds",
+    -1: "distracting_seconds",
+    -2: "very_distracting_seconds",
+}
 
 
 def find_env_file() -> Path:
@@ -142,6 +156,42 @@ class RescueTimeClient:
             )
 
         return rows
+
+    async def get_productivity_summary(
+        self,
+        restrict_begin: Optional[str] = None,
+        restrict_end: Optional[str] = None,
+    ) -> ProductivitySummary:
+        """Get exact time-by-productivity-level totals for a date range.
+
+        Args:
+            restrict_begin: Start date (YYYY-MM-DD), defaults to today
+            restrict_end: End date, inclusive (YYYY-MM-DD), defaults to today
+
+        The API aggregates over the whole range server-side, so this is the
+        accurate way to get weekly or monthly figures. Rows come back as
+        [rank, seconds, num_people, productivity], one per productivity level.
+        """
+        today = date.today().isoformat()
+        begin = restrict_begin or today
+        end = restrict_end or today
+
+        params = {
+            "perspective": "rank",
+            "restrict_kind": "productivity",
+            "restrict_begin": begin,
+            "restrict_end": end,
+        }
+
+        data = await self._request("data", params)
+
+        buckets: dict[str, int] = {}
+        for row in (data or {}).get("rows", []):
+            field = PRODUCTIVITY_FIELDS.get(row[3])
+            if field:
+                buckets[field] = buckets.get(field, 0) + row[1]
+
+        return ProductivitySummary(start_date=begin, end_date=end, **buckets)
 
     async def get_hourly_data(
         self,

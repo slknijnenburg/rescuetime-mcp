@@ -79,6 +79,7 @@ Once configured, you can ask Claude things like:
 |------|-------------|
 | `get_today_summary` | Today's productivity pulse, time logged, and breakdown |
 | `get_productivity_trend` | Productivity score history (default 7 days) |
+| `get_range_summary` | Exact productive/distracting totals for a date range |
 | `get_activity_data` | Top applications/websites by time spent |
 | `get_category_breakdown` | Time spent by category |
 | `get_hourly_productivity` | Productivity breakdown by hour |
@@ -94,6 +95,11 @@ Returns a complete daily overview including:
 
 ### get_productivity_trend
 Shows daily productivity pulse with visual bars over multiple days. Useful for identifying patterns and weekly trends.
+
+### get_range_summary
+Totals time by productivity level across a date range, e.g. `2026-07-20` to `2026-07-26`. RescueTime aggregates the range from raw seconds server-side, so this is the accurate way to get weekly or monthly figures — summing `get_activity_data` rows day by day loses about an hour of productive time per week to per-activity rounding.
+
+Note that RescueTime's own weekly email covers Sunday-Saturday, so pass explicit dates if you want a Monday-Sunday week.
 
 ### get_activity_data
 Lists specific applications and websites ranked by time spent. Each activity shows:

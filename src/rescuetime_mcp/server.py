@@ -137,6 +137,77 @@ async def get_productivity_trend(days: int = 7) -> str:
 
 
 @mcp.tool()
+async def get_range_summary(start_date: str, end_date: str) -> str:
+    """Get exact productivity totals for a date range, e.g. a full week.
+
+    Args:
+        start_date: First day of the range - 'today', 'yesterday', or 'YYYY-MM-DD'
+        end_date: Last day of the range, inclusive - same formats
+
+    This is the right tool for weekly and monthly reviews. RescueTime aggregates
+    the range server-side from raw seconds, so the totals are exact. Do NOT try to
+    reconstruct a week by calling get_activity_data for each day and summing the
+    rows: those durations are rounded to whole minutes, which loses roughly an
+    hour of productive time per week.
+
+    Note that RescueTime's own weekly email covers Sunday-Saturday. Pass explicit
+    dates here if you want a Monday-Sunday week.
+    """
+    try:
+        client = RescueTimeClient()
+        begin = resolve_date(start_date)
+        end = resolve_date(end_date)
+        days = (date.fromisoformat(end) - date.fromisoformat(begin)).days + 1
+
+        if days < 1:
+            return f"end_date ({end}) falls before start_date ({begin})."
+
+        summary = await client.get_productivity_summary(
+            restrict_begin=begin,
+            restrict_end=end,
+        )
+
+        total = summary.total_seconds
+        if total == 0:
+            return f"No data logged between {begin} and {end}."
+
+        def pct(seconds: int) -> str:
+            return f"{seconds / total * 100:.0f}%"
+
+        lines = [
+            "=== RescueTime Range Summary ===",
+            f"Range: {begin} .. {end} ({days} days)",
+            "",
+            "TIME LOGGED",
+            f"  Total: {format_duration(total)}",
+            f"  Productive: {format_duration(summary.all_productive_seconds)}"
+            f" ({pct(summary.all_productive_seconds)})",
+            f"  Distracting: {format_duration(summary.all_distracting_seconds)}"
+            f" ({pct(summary.all_distracting_seconds)})",
+            "",
+            "BREAKDOWN",
+            f"  Very Productive: {format_duration(summary.very_productive_seconds)}",
+            f"  Productive:      {format_duration(summary.productive_seconds)}",
+            f"  Neutral:         {format_duration(summary.neutral_seconds)}",
+            f"  Distracting:     {format_duration(summary.distracting_seconds)}",
+            f"  Very Distracting:{format_duration(summary.very_distracting_seconds)}",
+            "",
+            f"Rounded to whole hours: total {round(total / 3600)}"
+            f" | productive {round(summary.all_productive_seconds / 3600)}"
+            f" | distracting {round(summary.all_distracting_seconds / 3600)}",
+        ]
+
+        return "\n".join(lines)
+
+    except RescueTimeAuthError as e:
+        return f"Authentication error: {e}"
+    except RescueTimeAPIError as e:
+        return f"API error: {e}"
+    except ValueError as e:
+        return f"Invalid date: {e}. Use YYYY-MM-DD, 'today', or 'yesterday'."
+
+
+@mcp.tool()
 async def get_activity_data(date_str: str = "today", limit: int = 10) -> str:
     """Get top activities/applications by time spent.
 
