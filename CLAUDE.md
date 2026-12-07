@@ -65,7 +65,9 @@ uv run rescuetime-mcp
 ```
 
 ## Dependencies
-- `fastmcp>=2.0.0` - MCP framework
+- `fastmcp>=4.2,<5` - MCP framework
+  Stay on 4.x or later, and don't add the `fastmcp-tasks` extra.
+  FastMCP 2.14–3.x always starts a Docket background-task worker on an in-memory fakeredis queue, which polls every 10 ms and costs about 2.5% CPU per idle server process.
 - `httpx` - Async HTTP client
 - `pydantic>=2.0` - Data validation
 - `python-dotenv` - Environment variable loading
